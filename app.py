@@ -2,6 +2,7 @@ import streamlit as st
 import plotly.express as px
 from pathlib import Path
 from data import QUESTIONS, TYPE_DATA, TYPE_ORDER
+import pandas as pd
 
 # -------------------------------------
 # Page setup
@@ -243,11 +244,13 @@ if not st.session_state.started:
 
     cover = QUESTION_IMAGE_DIR / "q01.jpg"
     if cover.exists():
-        st.image(str(cover), use_container_width=True)
+        col1, col2, col3 = st.columns([1, 1, 1])
+        with col2:
+            st.image(str(cover), width=350)
 
-    st.markdown('<div class="info-card">サッカー経験がなくても大丈夫！直感で選んでね。正解・不正解はありません。</div>', unsafe_allow_html=True)
-    nickname = st.text_input("ニックネーム", placeholder="例：週末だけエース")
-    if st.button("キックオフ！ 診断スタート", use_container_width=True):
+    st.markdown('<div class="info-card">直感で選んでください。正解・不正解はありません。</div>', unsafe_allow_html=True)
+    nickname = st.text_input("ニックネーム", placeholder="例：ストライカー")
+    if st.button("診断スタート！", use_container_width=True):
         if not nickname.strip():
             st.warning("ニックネームを入力してね！")
         else:
@@ -278,7 +281,10 @@ elif not st.session_state.finished:
 
     q_img = QUESTION_IMAGE_DIR / f"q{q_index + 1:02d}.jpg"
     if q_img.exists():
-        st.image(str(q_img), use_container_width=True)
+        col1, col2, col3 = st.columns([1, 1, 1])
+
+        with col2:
+            st.image(str(q_img), width=350)
 
     options = question["options"]
     st.markdown("#### あなたならどうする？")
@@ -368,7 +374,11 @@ else:
             </div>
             """, unsafe_allow_html=True)
             if result_img.exists():
-                st.image(str(result_img), use_container_width=True)
+                col1, col2, col3 = st.columns([1, 1, 1])
+                
+                with col2:
+                    st.image(str(result_img), width=350)
+                
 
             st.markdown('<div class="info-card"><b>✨ あなたの強み</b></div>', unsafe_allow_html=True)
             for item in result["strengths"]:
@@ -382,7 +392,10 @@ else:
             st.markdown(f'<div class="info-card"><b>🤝 相性のいいタイプ</b><br>{compatible["name"]}（{compatible["position"]}）</div>', unsafe_allow_html=True)
             compatible_img = TYPE_IMAGE_DIR / TYPE_IMAGE[compatible_id]
             if compatible_img.exists():
-                st.image(str(compatible_img), use_container_width=True)
+                col1, col2, col3 = st.columns([1, 1, 1])
+                                
+                with col2:
+                    st.image(str(compatible_img), width=350)
 
             st.markdown('<div class="info-card"><b>😂 あなたへの偏見・あるある</b></div>', unsafe_allow_html=True)
             st.info(result["bias"])
@@ -393,7 +406,10 @@ else:
                 st.markdown(f"### {TYPE_EMOJI[type_id]} {tied['name']}")
                 img = TYPE_IMAGE_DIR / TYPE_IMAGE[type_id]
                 if img.exists():
-                    st.image(str(img), use_container_width=True)
+                    col1, col2, col3 = st.columns([1, 1, 1])
+                                    
+                    with col2:
+                        st.image(str(img), width=350)
 
     st.divider()
     st.subheader("📊 6タイプの得点バランス")
@@ -401,9 +417,26 @@ else:
         "タイプ": [TYPE_DATA[t]["name"] for t in TYPE_ORDER],
         "得点": [scores[t] for t in TYPE_ORDER],
     }
+
+    chart_data = pd.DataFrame(chart_data).sort_values(
+        by="得点",
+        ascending=False
+    )
+
     if sum(scores.values()) > 0:
         fig = px.pie(chart_data, names="タイプ", values="得点", hole=0.48)
-        fig.update_traces(textposition="inside", textinfo="label+percent")
+        fig.update_traces(
+            textposition="inside",
+            texttemplate="%{customdata}",
+            customdata=[
+                f"{TYPE_DATA[t]['name']}<br>{scores[t] / sum(scores.values()) * 100:.1f}%"
+                if scores[t] / sum(scores.values()) >= 0.1
+                else ""
+                for t in TYPE_ORDER
+            ],
+            insidetextorientation="horizontal",
+            textfont=dict(size=12),
+            )
         fig.update_layout(
             margin=dict(t=15, b=15, l=10, r=10),
             paper_bgcolor="rgba(0,0,0,0)",
@@ -418,7 +451,6 @@ else:
     with st.expander("各タイプの得点を見る"):
         for type_id in TYPE_ORDER:
             st.write(f"{TYPE_EMOJI[type_id]} {TYPE_DATA[type_id]['name']}：{scores[type_id]}点")
-
     st.divider()
     if st.button("↻ もう一度診断する", use_container_width=True):
         for key in list(st.session_state.keys()):
